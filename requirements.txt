@@ -1,1 +1,10 @@
 
+fastapi
+uvicorn[standard]
+transformers
+torch
+sentencepiece
+safetensors
+pydantic
+slowapi
+
