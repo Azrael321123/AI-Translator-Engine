@@ -2,26 +2,35 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from contextlib import asynccontextmanager
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 
-from engine import translate_text, get_supported_languages
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    print("AI Translator Engine API started!")
-    yield
-    print("AI Translator Engine API stopped.")
-
+from engine import (
+    translate_text,
+    get_supported_languages
+)
 
 app = FastAPI(
     title="AI Translator Engine",
-    description="AI-powered multilingual translation API",
-    version="1.0.0",
-    lifespan=lifespan
+    description="ჩვენი მრავალენოვანი მთარგმნელი API",
+    version="1.0.0"
 )
 
-# სხვა პროგრამებთან დაკავშირება
+limiter = Limiter(key_func=get_remote_address)
+app.state.limiter = limiter
+app.add_middleware(SlowAPIMiddleware)
+
+
+@app.exception_handler(RateLimitExceeded)
+async def rate_limit_handler(request, exc):
+    return HTTPException(
+        status_code=429,
+        detail="ძალიან ბევრი მოთხოვნა. სცადეთ მოგვიანებით."
+    )
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -32,20 +41,9 @@ app.add_middleware(
 
 
 class TranslationRequest(BaseModel):
-    text: str = Field(
-        ...,
-        min_length=1,
-        max_length=10000
-    )
-    source: str = Field(..., min_length=1)
-    target: str = Field(..., min_length=1)
-
-
-class TranslationResponse(BaseModel):
-    original_text: str
-    translated_text: str
-    source_language: str
-    target_language: str
+    text: str = Field(min_length=1, max_length=10000)
+    source: str = Field(min_length=2, max_length=10)
+    target: str = Field(min_length=2, max_length=10)
 
 
 @app.get("/")
@@ -53,41 +51,40 @@ def home():
     return {
         "name": "AI Translator Engine",
         "status": "online",
-        "version": "1.0.0",
-        "documentation": "/docs"
+        "message": "ჩვენი მთარგმნელი ძრავა მუშაობს!"
     }
 
 
 @app.get("/health")
 def health():
-    return {
-        "status": "healthy"
-    }
+    return {"status": "healthy"}
 
 
 @app.get("/languages")
 def languages():
     return {
+        "count": len(get_supported_languages()),
         "languages": get_supported_languages()
     }
 
 
-@app.post("/translate", response_model=TranslationResponse)
-def translate(request: TranslationRequest):
-
+@app.post("/translate")
+@limiter.limit("10/minute")
+def translate(request, data: TranslationRequest):
     try:
         result = translate_text(
-            request.text,
-            request.source,
-            request.target
+            data.text,
+            data.source,
+            data.target
         )
 
-        return TranslationResponse(
-            original_text=request.text,
-            translated_text=result,
-            source_language=request.source,
-            target_language=request.target
-        )
+        return {
+            "success": True,
+            "source": data.source,
+            "target": data.target,
+            "original_text": data.text,
+            "translated_text": result
+        }
 
     except ValueError as error:
         raise HTTPException(
@@ -95,9 +92,8 @@ def translate(request: TranslationRequest):
             detail=str(error)
         )
 
-    except Exception as error:
+    except Exception:
         raise HTTPException(
             status_code=500,
-            detail=f"Translation error: {str(error)}"
+            detail="თარგმნისას შეცდომა მოხდა."
         )
-
