@@ -1,11 +1,12 @@
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
+from fastapi.responses import JSONResponse
 
 from engine import (
     translate_text,
@@ -24,10 +25,16 @@ app.add_middleware(SlowAPIMiddleware)
 
 
 @app.exception_handler(RateLimitExceeded)
-async def rate_limit_handler(request, exc):
-    return HTTPException(
+async def rate_limit_handler(
+    request: Request,
+    exc: RateLimitExceeded
+):
+    return JSONResponse(
         status_code=429,
-        detail="ძალიან ბევრი მოთხოვნა. სცადეთ მოგვიანებით."
+        content={
+            "success": False,
+            "detail": "ძალიან ბევრი მოთხოვნა. სცადეთ მოგვიანებით."
+        }
     )
 
 
@@ -50,6 +57,7 @@ class TranslationRequest(BaseModel):
 def home():
     return {
         "name": "AI Translator Engine",
+        "version": "1.0.0",
         "status": "online",
         "message": "ჩვენი მთარგმნელი ძრავა მუშაობს!"
     }
@@ -57,20 +65,27 @@ def home():
 
 @app.get("/health")
 def health():
-    return {"status": "healthy"}
+    return {
+        "status": "healthy"
+    }
 
 
 @app.get("/languages")
 def languages():
+    supported = get_supported_languages()
+
     return {
-        "count": len(get_supported_languages()),
-        "languages": get_supported_languages()
+        "count": len(supported),
+        "languages": supported
     }
 
 
 @app.post("/translate")
 @limiter.limit("10/minute")
-def translate(request, data: TranslationRequest):
+def translate(
+    request: Request,
+    data: TranslationRequest
+):
     try:
         result = translate_text(
             data.text,
@@ -97,3 +112,4 @@ def translate(request, data: TranslationRequest):
             status_code=500,
             detail="თარგმნისას შეცდომა მოხდა."
         )
+
