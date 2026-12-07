@@ -74,7 +74,8 @@ LANGUAGES = {
 
 _tokenizer = None
 _model = None
-_model_lock = threading.Lock()
+
+_model_lock = threading.RLock()
 
 
 def normalize_language(language):
@@ -101,12 +102,20 @@ def load_model():
 
     with _model_lock:
         if _model is None or _tokenizer is None:
-            _tokenizer = M2M100Tokenizer.from_pretrained(MODEL_NAME)
+            print("იტვირთება M2M100 მთარგმნელი მოდელი...")
+
+            _tokenizer = M2M100Tokenizer.from_pretrained(
+                MODEL_NAME
+            )
+
             _model = M2M100ForConditionalGeneration.from_pretrained(
                 MODEL_NAME
             )
+
             _model.to(DEVICE)
             _model.eval()
+
+            print("მოდელი წარმატებით ჩაიტვირთა!")
 
     return _tokenizer, _model
 
@@ -115,6 +124,7 @@ def translate_chunk(text, source_code, target_code):
     tokenizer, model = load_model()
 
     tokenizer.src_lang = source_code
+
     inputs = tokenizer(
         text,
         return_tensors="pt",
@@ -122,12 +132,17 @@ def translate_chunk(text, source_code, target_code):
         max_length=512
     )
 
-    inputs = {key: value.to(DEVICE) for key, value in inputs.items()}
+    inputs = {
+        key: value.to(DEVICE)
+        for key, value in inputs.items()
+    }
 
     with torch.inference_mode():
         generated = model.generate(
             **inputs,
-            forced_bos_token_id=tokenizer.get_lang_id(target_code),
+            forced_bos_token_id=tokenizer.get_lang_id(
+                target_code
+            ),
             max_new_tokens=512,
             num_beams=4
         )
@@ -176,17 +191,20 @@ def translate_text(text, source_lang, target_lang):
                 skip_special_tokens=True
             )
 
-            if chunk_text.strip():
-                results.append(
-                    translate_chunk(
-                        chunk_text,
-                        source_code,
-                        target_code
-                    )
-                )
+            if not chunk_text.strip():
+                continue
+
+            translated = translate_chunk(
+                chunk_text,
+                source_code,
+                target_code
+            )
+
+            results.append(translated)
 
         return " ".join(results)
 
 
 def get_supported_languages():
     return LANGUAGES.copy()
+
