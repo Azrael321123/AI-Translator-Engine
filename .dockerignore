@@ -16,6 +16,6 @@ tests/
 *.zip
 *.pdf
 *.docx
-*.txt
+
 model_cache/
 
