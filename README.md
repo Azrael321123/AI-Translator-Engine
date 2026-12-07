@@ -1,25 +1,36 @@
 
-# AI Translator Engine 🌍
+# AI Translator Engine
 
-AI-powered multilingual translation engine using Facebook NLLB-200.
+Our own open-source multilingual translation engine.
+
+## About
+
+AI Translator Engine is a translation API built with Python and FastAPI.
+
+It uses the Facebook M2M100 418M multilingual translation model.
+
+The project aims to provide a public translation service without depending on paid translation APIs.
 
 ## Features
 
-- Multilingual translation
+- Multilingual text translation
 - Georgian language support
-- English, Russian, German, French and many more
-- REST API powered by FastAPI
-- CPU support
+- Direct translation between supported languages
+- REST API
+- FastAPI documentation
 - Docker deployment
-- Automatic API documentation
+- CPU inference support
 
-## Technology
+## AI Model
 
-- Python 3.12
-- FastAPI
-- PyTorch
-- Hugging Face Transformers
-- NLLB-200 Distilled 600M
+Model: `facebook/m2m100_418M`
+
+Model license: MIT
+
+Model page:
+https://huggingface.co/facebook/m2m100_418M
+
+The model supports 101 languages. This project currently exposes the language codes listed in `engine.py`.
 
 ## Installation
 
@@ -36,19 +47,34 @@ Install dependencies:
 pip install -r requirements.txt
 ```
 
-## Run the API
+## Run locally
+
+Start the API:
 
 ```bash
 uvicorn app:app --host 0.0.0.0 --port 8000
 ```
 
-Open API documentation:
+The first translation request downloads the model files. An internet connection is required for the initial download.
+
+## API Documentation
+
+After starting the server, open:
 
 http://localhost:8000/docs
 
-## Translation Example
+## Available endpoints
 
-POST `/translate`
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/` | API information |
+| GET | `/health` | Health check |
+| GET | `/languages` | Supported languages |
+| POST | `/translate` | Translate text |
+
+## Translation example
+
+Request:
 
 ```json
 {
@@ -58,27 +84,29 @@ POST `/translate`
 }
 ```
 
-## Supported Language Codes
+Endpoint:
 
-- en — English
-- ka — Georgian
-- ru — Russian
-- de — German
-- fr — French
-- es — Spanish
-- tr — Turkish
+```text
+POST /translate
+```
 
-## Model License
+## Technology
 
-This project uses Facebook NLLB-200 Distilled 600M.
+- Python
+- PyTorch
+- Hugging Face Transformers
+- M2M100
+- FastAPI
+- Docker
 
-Model license: CC-BY-NC 4.0.
+## Project status
 
-Please review the model license before commercial use.
+Development in progress.
 
-## Author
+Our goal is to build a reliable, public multilingual translation platform.
 
-AI Translator Engine
+## License
 
-GitHub:
-https://github.com/Azrael321123/AI-Translator-Engine
+The project source code is released under the MIT License.
+
+The M2M100 model has its own MIT license and attribution requirements.
